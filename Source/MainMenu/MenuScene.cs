@@ -71,6 +71,8 @@ namespace PraetorisClient.MainMenu
         private Transform? _vanillaSaves;
         private Transform? _vanillaPreview;
         private readonly Dictionary<string, string?> _snowPaths = new();
+        private readonly Dictionary<Material, Material> _menuMaterials = new();
+        private ILookup<string, Shader>? _loadedShaders;
         private static readonly int SnowLevel = Shader.PropertyToID("_SnowLevel");
         private MenuSceneLight? _light;
         private DepthOfField? _depthOfField;
@@ -287,7 +289,66 @@ namespace PraetorisClient.MainMenu
             _snowPaths[name] = wear != null && wear.m_snow != null ? PathFrom(template.transform, wear.m_snow.transform) : null;
             ShowFinishedState(template);
             StripToVisuals(template);
+            RepairMaterials(template);
             return _templates[(name, placedItem)] = template;
+        }
+
+        // Fix the inactive template once. All its placements can share the menu's copy.
+        private void RepairMaterials(GameObject template)
+        {
+            foreach (Renderer renderer in template.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] slots = renderer.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    Material source = slots[i];
+                    if (source == null || source.shader == null || source.shader.isSupported)
+                    {
+                        continue;
+                    }
+
+                    if (!_menuMaterials.TryGetValue(source, out Material copy))
+                    {
+                        Shader? shader = MatchingShader(source.shader.name, renderer is ParticleSystemRenderer);
+                        if (shader == null)
+                        {
+                            continue;
+                        }
+
+                        // Keep saved textures, scales, colours and other matching properties.
+                        copy = new Material(source) { shader = shader };
+                        _menuMaterials.Add(source, copy);
+                    }
+                    slots[i] = copy;
+                    changed = true;
+                }
+                if (changed)
+                {
+                    renderer.sharedMaterials = slots;
+                }
+            }
+        }
+
+        private Shader? MatchingShader(string name, bool particle)
+        {
+            // Shader.Find can return the unsupported bundle shader with the same name.
+            _loadedShaders ??= Resources.FindObjectsOfTypeAll<Shader>().ToLookup(shader => shader.name);
+            Shader? FindSupported(string target) =>
+                _loadedShaders[target].FirstOrDefault(shader => shader != null && shader.isSupported);
+
+            if (name.StartsWith("JVLmock_", StringComparison.Ordinal))
+            {
+                name = name.Substring("JVLmock_".Length);
+            }
+            string kind = name.Substring(name.LastIndexOf('/') + 1);
+            Shader? match = FindSupported(name) ?? FindSupported("Custom/" + kind);
+            if (match == null && (particle || name.IndexOf("Decal", StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                string blend = kind.EndsWith("Additive", StringComparison.Ordinal) ? "Additive" : "Alpha Blended";
+                match = FindSupported("Legacy Shaders/Particles/" + blend);
+            }
+            return match ?? FindSupported("Custom/Piece");
         }
 
         // Pieces show their undamaged look, and fires burn.
@@ -580,6 +641,11 @@ namespace PraetorisClient.MainMenu
 
         private void OnDestroy()
         {
+            foreach (Material material in _menuMaterials.Values)
+            {
+                Destroy(material);
+            }
+
             // TerrainComp keeps a static list that outlives the start scene.
             foreach (TerrainComp edit in _terrainEdits)
             {
