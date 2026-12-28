@@ -1,3 +1,10 @@
+## 0.1.133
+
+- Removed loose boards from the main menu and fixed bright pink objects on Mac.
+- Updated Valheim Endgame to 1.7.4. Uber Queen and Uber Fader have new arenas.
+- A missing ordinary enemy no longer stops a wave after a handover. Everyone who earned the first win gets the message.
+- The key warns if a world has no tomb. The map and exits show the current room. New worlds can have up to 20 Cliff Tombs.
+
 ## 0.1.132
 
 - Updated Valheim Endgame to 1.7.3. Altars reopen after a room stays empty. Exits and portals remember your first press during a cooldown. Portals explain why you cannot enter.
