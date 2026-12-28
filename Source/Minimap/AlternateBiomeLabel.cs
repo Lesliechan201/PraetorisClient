@@ -11,9 +11,10 @@ namespace PraetorisClient.Map
         private static VerticalAlignmentOptions _originalVerticalAlignment;
 
         [HarmonyPriority(Priority.Last)]
-        private static void Postfix(Minimap __instance, Player player)
+        private static void Postfix(Minimap __instance, Player player, bool __runOriginal)
         {
-            if (__instance.m_mode != Minimap.MapMode.Small || player == null) return;
+            // Endgame supplies the room name when it skips the biome update.
+            if (!__runOriginal || __instance.m_mode != Minimap.MapMode.Small || player == null) return;
 
             BiomeSector sector = player.GetCurrentBiomeData();
             if (sector == null) return;
